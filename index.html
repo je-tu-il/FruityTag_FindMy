@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="fr" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FruityTag FindMy — DIY SuperMini nRF52840 AirTag Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        apple: {
+                            blue: '#0071e3',
+                            dark: '#0f172a',
+                            card: '#1e293b',
+                            border: '#334155',
+                            neon: '#10b981'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 3px;
+        }
+        @keyframes pulse-ring {
+            0% { transform: scale(0.33); opacity: 0.8; }
+            80%, 100% { opacity: 0; }
+        }
+        .pulse-marker {
+            position: relative;
+            width: 24px;
+            height: 24px;
+        }
+        .pulse-marker::before {
+            content: '';
+            position: absolute;
+            width: 48px;
+            height: 48px;
+            top: -12px;
+            left: -12px;
+            border-radius: 50%;
+            background-color: rgba(16, 185, 129, 0.4);
+            animation: pulse-ring 2s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+        }
+        .pulse-marker .core {
+            width: 24px;
+            height: 24px;
+            background: #10b981;
+            border: 3px solid #ffffff;
+            border-radius: 50%;
+            box-shadow: 0 0 10px rgba(16, 185, 129, 0.8);
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans min-h-screen antialiased flex flex-col">
+
+    <!-- Top Navigation -->
+    <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur-md sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-500 to-teal-400 flex items-center justify-center text-slate-950 text-xl font-black shadow-lg shadow-emerald-500/20">
+                    <i class="fa-solid fa-satellite-dish"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-lg font-bold text-white tracking-tight">FruityTag FindMy</h1>
+                        <span class="px-2 py-0.5 text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 rounded-full">v1.4.2 Demo</span>
+                    </div>
+                    <p class="text-xs text-slate-400">DIY AirTag 5$ • Pro Micro nRF52840 (SuperMini) • Apple Find My Network</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 sm:gap-3 flex-wrap">
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-medium bg-slate-800 border border-slate-700 text-slate-300 rounded-lg">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                    Réseau Apple Find My actif
+                </span>
+                <a href="#serialSection" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white rounded-lg transition-colors">
+                    <i class="fa-solid fa-terminal text-slate-400"></i> Console Série
+                </a>
+                <a href="#flashingSection" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg shadow-sm transition-colors">
+                    <i class="fa-solid fa-microchip"></i> Guide Flash Zephyr
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 flex-1 w-full space-y-6">
+
+        <!-- Banner Avertissement Éthique & Burner Account -->
+        <div class="bg-amber-500/10 border border-amber-500/30 rounded-xl p-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+            <div class="flex items-start gap-3">
+                <div class="w-8 h-8 rounded-lg bg-amber-500/20 text-amber-400 flex items-center justify-center text-lg flex-shrink-0 mt-0.5">
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                </div>
+                <div>
+                    <h4 class="text-sm font-semibold text-amber-300">Précautions de Sécurité & Recommandations Communauté Hacker News</h4>
+                    <p class="text-xs text-slate-300 mt-0.5 leading-relaxed">
+                        Utilisez <strong>exclusivement un compte Apple secondaire (Burner)</strong> pour interroger le réseau Find My (risque de ban Apple ID en cas de requêtes répétées). 
+                        Ne traquez que <strong>vos propres objets personnels</strong> : le traçage d'autrui sans consentement explicite est formellement interdit par la loi.
+                    </p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2 flex-shrink-0">
+                <span class="text-xs px-2.5 py-1 bg-amber-500/20 text-amber-300 border border-amber-500/40 rounded-md font-mono">
+                    <i class="fa-solid fa-user-shield mr-1"></i> Anisette Spoofing OK
+                </span>
+            </div>
+        </div>
+
+        <!-- Section 1 : Carte Interactive & Statut Télémétrie -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            
+            <!-- Carte Leaflet (2 Colonnes) -->
+            <div class="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col space-y-3 shadow-xl">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                        <i class="fa-solid fa-map-location-dot text-emerald-400"></i>
+                        <h2 class="text-sm font-bold text-white uppercase tracking-wider">Localisation Temps Réel (Relais Crowdsourcé)</h2>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button id="btnSimulatePing" class="text-xs bg-emerald-600 hover:bg-emerald-500 text-white font-medium px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors shadow-sm">
+                            <i class="fa-solid fa-arrows-rotate"></i> Simuler Détection Beacon
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Zone Carte -->
+                <div id="map" class="w-full h-80 sm:h-96 rounded-xl border border-slate-800 z-10"></div>
+
+                <div class="flex items-center justify-between text-xs text-slate-400 pt-1">
+                    <span id="txtRelayedBy"><i class="fa-brands fa-apple text-slate-300 mr-1"></i> Relais : iPhone 15 Pro anonyme</span>
+                    <span id="txtLastSeen">Dernière détection : Il y a 3 min</span>
+                </div>
+            </div>
+
+            <!-- Panneau Télémétrie du Tag Sélectionné (1 Colonne) -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 flex flex-col justify-between space-y-4 shadow-xl">
+                <div>
+                    <div class="flex items-center justify-between border-b border-slate-800 pb-3 mb-4">
+                        <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">Sélection de Balise</span>
+                        <select id="selectTag" class="bg-slate-800 text-white text-xs border border-slate-700 rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-emerald-500">
+                            <option value="tag-nrf52-01">SuperMini #1 (Clés)</option>
+                            <option value="tag-nrf52-02">SuperMini #2 (Sac à dos)</option>
+                        </select>
+                    </div>
+
+                    <div class="space-y-3.5">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs text-slate-400 flex items-center gap-2">
+                                <i class="fa-solid fa-battery-three-quarters text-emerald-400"></i> Batterie LiPo
+                            </span>
+                            <span id="lblBattery" class="text-xs font-mono font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">94% (3.98 V)</span>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs text-slate-400 flex items-center gap-2">
+                                <i class="fa-brands fa-bluetooth text-blue-400"></i> Puissance Radio TX
+                            </span>
+                            <span id="lblTxPower" class="text-xs font-mono text-slate-200">+4 dBm</span>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs text-slate-400 flex items-center gap-2">
+                                <i class="fa-solid fa-clock-rotate-left text-amber-400"></i> Intervalle Beacon
+                            </span>
+                            <span id="lblInterval" class="text-xs font-mono text-slate-200">2000 ms</span>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs text-slate-400 flex items-center gap-2">
+                                <i class="fa-solid fa-bullseye text-indigo-400"></i> Précision Rayon
+                            </span>
+                            <span id="lblAccuracy" class="text-xs font-mono text-slate-200">±12.5 m</span>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs text-slate-400 flex items-center gap-2">
+                                <i class="fa-solid fa-microchip text-purple-400"></i> Microcontrôleur
+                            </span>
+                            <span class="text-xs font-mono text-slate-300">nRF52840 (64MHz)</span>
+                        </div>
+                    </div>
+
+                    <!-- Historique de localisation récent -->
+                    <div class="mt-5 border-t border-slate-800 pt-3.5">
+                        <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2.5">Historique des Pings</h4>
+                        <div id="historyList" class="space-y-2 text-xs max-h-36 overflow-y-auto custom-scrollbar pr-1">
+                            <!-- Rempli par JavaScript -->
+                        </div>
+                    </div>
+                </div>
+
+                <div class="border-t border-slate-800 pt-3">
+                    <button id="btnCenterMap" class="w-full py-2 bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold rounded-lg border border-slate-700 transition-colors flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-crosshairs"></i> Centrer la vue sur le Tag
+                    </button>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Section 2 : Générateur de Clés & Inspecteur de Trame BLE -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+            <!-- Générateur de Clés P-256 Find My -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl space-y-4">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                        <i class="fa-solid fa-key text-amber-400"></i>
+                        <h3 class="text-sm font-bold text-white uppercase tracking-wider">Gestionnaire de Clés Cryptographiques P-256</h3>
+                    </div>
+                    <button id="btnGenKey" class="text-xs bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors shadow">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i> Générer Nouvelle Clé
+                    </button>
+                </div>
+
+                <p class="text-xs text-slate-400 leading-relaxed">
+                    Le protocole Apple Find My exige une clé publique asymétrique de 28 octets diffusée en permanence. Utilisez cette commande dans le terminal série pour enregistrer la clé dans la mémoire flash NVS du nRF52840.
+                </p>
+
+                <div class="space-y-3">
+                    <div>
+                        <div class="flex items-center justify-between text-xs text-slate-400 mb-1">
+                            <span>Clé Publique Find My (Base64)</span>
+                            <button id="btnCopyPubKey" class="text-xs text-emerald-400 hover:text-emerald-300">Copier</button>
+                        </div>
+                        <input id="inputPubKey" type="text" readonly class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs font-mono text-emerald-300 focus:outline-none select-all" value="mS8eW3f4dG5hJ7kL9mN1pQ3rT5vX7zB9cE1gH3jK5lM=">
+                    </div>
+
+                    <div>
+                        <div class="flex items-center justify-between text-xs text-slate-400 mb-1">
+                            <span>Commande Série prête à flasher</span>
+                            <button id="btnCopySerialCmd" class="text-xs text-indigo-400 hover:text-indigo-300">Copier commande</button>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <input id="inputSerialCmd" type="text" readonly class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs font-mono text-indigo-300 focus:outline-none select-all" value="findmy key set mS8eW3f4dG5hJ7kL9mN1pQ3rT5vX7zB9cE1gH3jK5lM=">
+                            <button id="btnInjectTerminal" title="Injecter dans le terminal série" class="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-white rounded-lg border border-slate-700 text-xs flex-shrink-0">
+                                <i class="fa-solid fa-arrow-down"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Info Clé Privée -->
+                <div class="p-3 bg-slate-950/60 rounded-xl border border-slate-800 text-xs space-y-1">
+                    <div class="flex items-center justify-between">
+                        <span class="text-slate-400">Clé Privée (gardée localement pour décrypter les rapports) :</span>
+                        <span class="text-emerald-400 font-mono text-[10px]">Chiffrement local</span>
+                    </div>
+                    <div id="txtPrivKey" class="font-mono text-slate-400 truncate select-all">x9L2mP4rT6vY8zB1dF3hK5nQ7sU9wX2zB4dF6hJ8kL0=</div>
+                </div>
+            </div>
+
+            <!-- Découpage Trame BLE Advertisement (Apple Offline Finding) -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl space-y-4">
+                <div class="flex items-center gap-2">
+                    <i class="fa-solid fa-code text-indigo-400"></i>
+                    <h3 class="text-sm font-bold text-white uppercase tracking-wider">Inspecteur de Trame BLE (Apple Offline Finding)</h3>
+                </div>
+
+                <p class="text-xs text-slate-400 leading-relaxed">
+                    Structure exacte de la trame Bluetooth Low Energy (28 octets) captée et relayée silencieusement par tous les iPhone/iPad à portée :
+                </p>
+
+                <!-- Structure visuelle -->
+                <div class="space-y-2 font-mono text-xs">
+                    <div class="p-2.5 bg-slate-950 rounded-lg border border-slate-800 text-slate-300 break-all" id="bleHexPayload">
+                        <span class="text-rose-400 font-bold" title="Company ID: Apple Inc. (0x004C)">4C 00</span> 
+                        <span class="text-amber-400 font-bold" title="Offline Finding Type (0x12)">12</span> 
+                        <span class="text-sky-400 font-bold" title="Payload Length: 25 octets (0x19)">19</span> 
+                        <span class="text-emerald-400 font-bold" title="Status Byte: 0x10 (Normal battery)">10</span> 
+                        <span class="text-purple-300" title="Public Key Bytes">99 2F 1E 5B 7A C1 83 4D 2E 10 99 F2 A1 8E 77 3C B2 14 00 5E AA B1</span>
+                    </div>
+                    
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 text-[11px]">
+                        <div class="p-2 bg-slate-950/80 rounded border border-rose-500/30 text-rose-300">
+                            <span class="block text-slate-400 text-[10px]">Company ID</span>
+                            0x004C (Apple)
+                        </div>
+                        <div class="p-2 bg-slate-950/80 rounded border border-amber-500/30 text-amber-300">
+                            <span class="block text-slate-400 text-[10px]">Type Payload</span>
+                            0x12 (FindMy)
+                        </div>
+                        <div class="p-2 bg-slate-950/80 rounded border border-emerald-500/30 text-emerald-300">
+                            <span class="block text-slate-400 text-[10px]">Status & Batterie</span>
+                            0x10 (Normale)
+                        </div>
+                        <div class="p-2 bg-slate-950/80 rounded border border-purple-500/30 text-purple-300">
+                            <span class="block text-slate-400 text-[10px]">Clé Publique</span>
+                            22+ bytes
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Simulation Consommation -->
+                <div class="p-3 bg-emerald-500/5 rounded-xl border border-emerald-500/20 text-xs flex items-center justify-between">
+                    <div>
+                        <span class="font-semibold text-emerald-400">Consommation en veille ultra-basse</span>
+                        <p class="text-slate-400 text-[11px]">Zephyr Power Management : ~14.5 µA en Deep Sleep</p>
+                    </div>
+                    <span class="font-mono font-bold text-emerald-300 bg-emerald-500/10 px-2 py-1 rounded">~340 jours sur 120mAh</span>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Section 3 : Console Série Interactive nRF52840 (USB CDC-ACM) -->
+        <div id="serialSection" class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl space-y-4">
+            <div class="flex items-center justify-between flex-wrap gap-2">
+                <div class="flex items-center gap-2">
+                    <i class="fa-solid fa-terminal text-emerald-400"></i>
+                    <h3 class="text-sm font-bold text-white uppercase tracking-wider">Console Série Virtuelle nRF52840 (115200 bps)</h3>
+                </div>
+                <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="text-xs text-slate-400 mr-2">Commandes rapides :</span>
+                    <button class="cmd-preset text-[11px] bg-slate-800 hover:bg-slate-700 text-slate-300 px-2.5 py-1 rounded border border-slate-700 font-mono" data-cmd="findmy status">status</button>
+                    <button class="cmd-preset text-[11px] bg-slate-800 hover:bg-slate-700 text-slate-300 px-2.5 py-1 rounded border border-slate-700 font-mono" data-cmd="findmy key get">key get</button>
+                    <button class="cmd-preset text-[11px] bg-slate-800 hover:bg-slate-700 text-slate-300 px-2.5 py-1 rounded border border-slate-700 font-mono" data-cmd="findmy battery">battery</button>
+                    <button class="cmd-preset text-[11px] bg-slate-800 hover:bg-slate-700 text-slate-300 px-2.5 py-1 rounded border border-slate-700 font-mono" data-cmd="findmy interval 1000">interval 1s</button>
+                    <button class="cmd-preset text-[11px] bg-slate-800 hover:bg-slate-700 text-slate-300 px-2.5 py-1 rounded border border-slate-700 font-mono" data-cmd="findmy reboot">reboot</button>
+                </div>
+            </div>
+
+            <!-- Terminal Output -->
+            <div id="terminalLog" class="w-full h-56 bg-slate-950 border border-slate-800 rounded-xl p-3.5 font-mono text-xs text-slate-300 overflow-y-auto custom-scrollbar leading-relaxed">
+                <div class="text-emerald-400">=== FruityTag Zephyr RTOS USB Console Initialized ===</div>
+                <div class="text-slate-500">Device: SuperMini nRF52840 (Port COM5 @ 115200 8N1)</div>
+                <div class="text-slate-500">Type 'findmy help' or use buttons above.</div>
+                <div class="text-slate-400 mt-1">[BOOT] Zephyr v3.7.0 booting... Radio calibrated.</div>
+                <div class="text-slate-400">[BLE] Advertising Apple Find My beacon active (Interval: 2000ms).</div>
+            </div>
+
+            <!-- Terminal Input Form -->
+            <form id="serialForm" class="flex items-center gap-2">
+                <span class="text-emerald-400 font-mono text-xs pl-1">&gt;</span>
+                <input id="inputSerial" type="text" placeholder="Entrez une commande (ex: findmy key set <base64>)..." class="flex-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs font-mono text-white placeholder-slate-600 focus:outline-none focus:border-emerald-500">
+                <button type="submit" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-medium text-xs rounded-lg transition-colors flex items-center gap-1.5">
+                    <i class="fa-solid fa-paper-plane"></i> Envoyer
+                </button>
+            </form>
+        </div>
+
+        <!-- Section 4 : Guide Pratique Flash & Assemblage Matériel -->
+        <div id="flashingSection" class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-5">
+            <div class="flex items-center gap-2">
+                <i class="fa-solid fa-screwdriver-wrench text-emerald-400"></i>
+                <h3 class="text-sm font-bold text-white uppercase tracking-wider">Guide de Réalisation DIY : SuperMini nRF52840 & FruityTag</h3>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+                
+                <!-- Carte Étape 1 -->
+                <div class="bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-2">
+                    <div class="flex items-center gap-2">
+                        <span class="w-6 h-6 rounded-full bg-emerald-500/20 text-emerald-400 font-bold text-xs flex items-center justify-center">1</span>
+                        <h4 class="text-xs font-bold text-white uppercase">Matériel Requis (~10€)</h4>
+                    </div>
+                    <ul class="text-xs text-slate-300 space-y-1.5 list-disc list-inside">
+                        <li>Carte <strong>SuperMini nRF52840</strong> (Pro Micro form factor, USB-C)</li>
+                        <li>Batterie LiPo 3.7V (100 à 250 mAh) ou pile CR2032</li>
+                        <li>Câble USB-C Data</li>
+                        <li>Souder la batterie sur les pads <code>BAT+</code> et <code>GND</code></li>
+                    </ul>
+                </div>
+
+                <!-- Carte Étape 2 -->
+                <div class="bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-2">
+                    <div class="flex items-center gap-2">
+                        <span class="w-6 h-6 rounded-full bg-indigo-500/20 text-indigo-400 font-bold text-xs flex items-center justify-center">2</span>
+                        <h4 class="text-xs font-bold text-white uppercase">Compilation Zephyr OS</h4>
+                    </div>
+                    <p class="text-xs text-slate-300 leading-relaxed">
+                        Compilez le firmware avec l'outil <code>west</code> :
+                    </p>
+                    <pre class="bg-slate-900 p-2 rounded text-[11px] font-mono text-indigo-300 overflow-x-auto">west init -m fruitytag
+west update
+west build -b nice_nano app</pre>
+                </div>
+
+                <!-- Carte Étape 3 -->
+                <div class="bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-2">
+                    <div class="flex items-center gap-2">
+                        <span class="w-6 h-6 rounded-full bg-amber-500/20 text-amber-400 font-bold text-xs flex items-center justify-center">3</span>
+                        <h4 class="text-xs font-bold text-white uppercase">Flashage DFU / UF2</h4>
+                    </div>
+                    <p class="text-xs text-slate-300 leading-relaxed">
+                        Faites un <strong>double-clic rapide sur le bouton RST</strong>. Un lecteur USB <code>NICENANO</code> apparaît :
+                    </p>
+                    <p class="text-[11px] text-slate-400">
+                        Glissez-déposez le fichier <code>zephyr.uf2</code> sur la clé. La LED clignote puis s'éteint. Le tag commence à diffuser !
+                    </p>
+                </div>
+
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-slate-800 bg-slate-900/60 py-4 mt-8">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-2">
+            <span>FruityTag FindMy • Projet Démo Open-Source Hardware • Port 8097</span>
+            <span>Compatible Apple Find My Network & OpenHaystack</span>
+        </div>
+    </footer>
+
+    <!-- JavaScript Applicatif -->
+    <script>
+        let map, marker, circle, polyline;
+        let currentTag = null;
+        let allTags = [];
+
+        // Initialisation de la carte Leaflet
+        function initMap() {
+            map = L.map('map', {
+                zoomControl: true
+            }).setView([48.856614, 2.352221], 14);
+
+            // Fond de carte sombre CartoDB
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+                attribution: '&copy; OpenStreetMap &copy; CARTO',
+                subdomains: 'abcd',
+                maxZoom: 19
+            }).addTo(map);
+
+            // Custom pulse icon
+            const pulseIcon = L.divIcon({
+                className: 'pulse-marker',
+                html: '<div class="core"></div>',
+                iconSize: [24, 24],
+                iconAnchor: [12, 12]
+            });
+
+            marker = L.marker([48.856614, 2.352221], { icon: pulseIcon }).addTo(map);
+            circle = L.circle([48.856614, 2.352221], {
+                color: '#10b981',
+                fillColor: '#10b981',
+                fillOpacity: 0.15,
+                weight: 1,
+                radius: 15
+            }).addTo(map);
+
+            polyline = L.polyline([], {
+                color: '#3b82f6',
+                weight: 2.5,
+                opacity: 0.75,
+                dashArray: '4, 8'
+            }).addTo(map);
+        }
+
+        // Chargement des tags depuis le serveur
+        async function loadTags() {
+            try {
+                const res = await fetch('/api/tags');
+                const data = await res.json();
+                allTags = data.tags || [];
+                if (allTags.length > 0) {
+                    renderTag(allTags[0]);
+                }
+            } catch (err) {
+                console.warn("Mode autonome / local :", err);
+            }
+        }
+
+        function renderTag(tag) {
+            currentTag = tag;
+            const lat = tag.current_lat;
+            const lon = tag.current_lon;
+
+            // Mise à jour de la carte
+            marker.setLatLng([lat, lon]);
+            circle.setLatLng([lat, lon]);
+            circle.setRadius(tag.accuracy_m || 15);
+            map.panTo([lat, lon]);
+
+            // Tracé d'historique
+            if (tag.history && tag.history.length > 0) {
+                const latlngs = tag.history.map(h => [h.lat, h.lon]);
+                latlngs.push([lat, lon]);
+                polyline.setLatLngs(latlngs);
+            }
+
+            // Mise à jour des labels UI
+            document.getElementById('lblBattery').textContent = `${tag.battery_pct}% (${(tag.battery_mv/1000).toFixed(2)} V)`;
+            document.getElementById('lblTxPower').textContent = tag.tx_power;
+            document.getElementById('lblInterval').textContent = `${tag.adv_interval_ms} ms`;
+            document.getElementById('lblAccuracy').textContent = `±${tag.accuracy_m} m`;
+            document.getElementById('txtRelayedBy').innerHTML = `<i class="fa-brands fa-apple text-slate-300 mr-1"></i> Relais : ${tag.last_seen_relayed_by}`;
+
+            // Rendu de l'historique
+            const histEl = document.getElementById('historyList');
+            histEl.innerHTML = '';
+            (tag.history || []).slice().reverse().forEach(h => {
+                const item = document.createElement('div');
+                item.className = 'flex items-center justify-between p-1.5 rounded bg-slate-950/70 border border-slate-800/80';
+                item.innerHTML = `
+                    <div class="truncate mr-2">
+                        <span class="text-slate-200 font-medium">${h.label}</span>
+                    </div>
+                    <span class="text-slate-500 text-[10px] flex-shrink-0">${h.time}</span>
+                `;
+                histEl.appendChild(item);
+            });
+        }
+
+        // Simuler un ping de détection
+        document.getElementById('btnSimulatePing').addEventListener('click', async () => {
+            if (!currentTag) return;
+            try {
+                const res = await fetch('/api/tags/ping_simulate', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ tag_id: currentTag.id })
+                });
+                const data = await res.json();
+                if (data.tag) {
+                    renderTag(data.tag);
+                    logTerminal(`[FINDMY] Nouveau ping relayé par un appareil Apple à proximité ! Lat: ${data.tag.current_lat.toFixed(5)}, Lon: ${data.tag.current_lon.toFixed(5)}`);
+                }
+            } catch (e) {
+                console.error(e);
+            }
+        });
+
+        // Changement de tag dans le sélecteur
+        document.getElementById('selectTag').addEventListener('change', (e) => {
+            const found = allTags.find(t => t.id === e.target.value);
+            if (found) renderTag(found);
+        });
+
+        // Centrer la carte
+        document.getElementById('btnCenterMap').addEventListener('click', () => {
+            if (currentTag) {
+                map.setView([currentTag.current_lat, currentTag.current_lon], 15);
+            }
+        });
+
+        // Générateur de clés
+        document.getElementById('btnGenKey').addEventListener('click', async () => {
+            try {
+                const res = await fetch('/api/keys/generate');
+                const data = await res.json();
+                document.getElementById('inputPubKey').value = data.public_key_b64;
+                document.getElementById('inputSerialCmd').value = data.serial_command;
+                document.getElementById('txtPrivKey').textContent = data.private_key_b64;
+                
+                // Mettre à jour l'inspecteur BLE
+                const hexBytes = data.ble_advertisement_hex.split(' ');
+                const formattedHtml = `
+                    <span class="text-rose-400 font-bold" title="Company ID: Apple Inc.">${hexBytes.slice(0, 2).join(' ')}</span> 
+                    <span class="text-amber-400 font-bold" title="Type FindMy">${hexBytes[2]}</span> 
+                    <span class="text-sky-400 font-bold" title="Length">${hexBytes[3]}</span> 
+                    <span class="text-emerald-400 font-bold" title="Status">${hexBytes[4]}</span> 
+                    <span class="text-purple-300" title="Key Payload">${hexBytes.slice(5).join(' ')}</span>
+                `;
+                document.getElementById('bleHexPayload').innerHTML = formattedHtml;
+                logTerminal(`[KEYGEN] Nouvelle paire de clés générée : ${data.public_key_b64.slice(0, 16)}...`);
+            } catch (err) {
+                console.error(err);
+            }
+        });
+
+        // Copier les boutons
+        document.getElementById('btnCopyPubKey').addEventListener('click', () => {
+            navigator.clipboard.writeText(document.getElementById('inputPubKey').value);
+            alert("Clé publique copiée !");
+        });
+        document.getElementById('btnCopySerialCmd').addEventListener('click', () => {
+            navigator.clipboard.writeText(document.getElementById('inputSerialCmd').value);
+            alert("Commande série copiée !");
+        });
+        document.getElementById('btnInjectTerminal').addEventListener('click', () => {
+            document.getElementById('inputSerial').value = document.getElementById('inputSerialCmd').value;
+            document.getElementById('inputSerial').focus();
+        });
+
+        // Gestion de la console série
+        function logTerminal(text, isUser = false) {
+            const term = document.getElementById('terminalLog');
+            const row = document.createElement('div');
+            if (isUser) {
+                row.className = 'text-emerald-400 font-semibold mt-1';
+                row.textContent = `> ${text}`;
+            } else {
+                row.className = 'text-slate-300 whitespace-pre-wrap';
+                row.textContent = text;
+            }
+            term.appendChild(row);
+            term.scrollTop = term.scrollHeight;
+        }
+
+        async function sendSerialCommand(cmd) {
+            if (!cmd.trim()) return;
+            logTerminal(cmd, true);
+            try {
+                const res = await fetch('/api/serial/execute', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        tag_id: currentTag ? currentTag.id : 'tag-nrf52-01',
+                        command: cmd
+                    })
+                });
+                const data = await res.json();
+                logTerminal(data.output);
+            } catch (err) {
+                logTerminal(`[COMM_ERR] Erreur de communication série : ${err.message}`);
+            }
+        }
+
+        document.getElementById('serialForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const input = document.getElementById('inputSerial');
+            sendSerialCommand(input.value);
+            input.value = '';
+        });
+
+        document.querySelectorAll('.cmd-preset').forEach(btn => {
+            btn.addEventListener('click', () => {
+                sendSerialCommand(btn.dataset.cmd);
+            });
+        });
+
+        // Initialisation
+        window.addEventListener('DOMContentLoaded', () => {
+            initMap();
+            loadTags();
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+version: '3.8'
+services:
+  fruitytag-findmy:
+    build: .
+    container_name: fruitytag_findmy_server
+    ports:
+      - "8097:8097"
+    restart: unless-stopped
+    environment:
+      - PORT=8097
+      - PYTHONUNBUFFERED=1
