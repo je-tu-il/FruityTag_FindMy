@@ -66,12 +66,18 @@
             border-radius: 50%;
             box-shadow: 0 0 10px rgba(16, 185, 129, 0.8);
         }
-    </style>
+    
+.tag-header h1 { font-size: clamp(1.25rem, 4vw, 1.8rem); letter-spacing: -.04em; }
+.tag-header > div { flex-wrap: wrap; gap: .5rem; }
+.tag-workspace > * { min-width: 0; }
+.tag-workspace :where(a, button, input, select):focus-visible { outline: 2px solid #ace1ed; outline-offset: 3px; }
+@media (max-width: 600px) { .tag-workspace :where(button, input, select) { min-height: 42px; } }
+</style>
 </head>
 <body class="bg-slate-950 text-slate-100 font-sans min-h-screen antialiased flex flex-col">
 
     <!-- Top Navigation -->
-    <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur-md sticky top-0 z-50">
+    <header class="tag-header border-b border-slate-800 bg-slate-900/80 backdrop-blur-md sticky top-0 z-50">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-4">
             <div class="flex items-center gap-3">
                 <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-500 to-teal-400 flex items-center justify-center text-slate-950 text-xl font-black shadow-lg shadow-emerald-500/20">
@@ -102,7 +108,7 @@
     </header>
 
     <!-- Main Content Container -->
-    <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 flex-1 w-full space-y-6">
+    <main class="tag-workspace max-w-7xl mx-auto px-4 sm:px-6 py-6 flex-1 w-full space-y-6">
 
         <!-- Banner Avertissement Éthique & Burner Account -->
         <div class="bg-amber-500/10 border border-amber-500/30 rounded-xl p-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
